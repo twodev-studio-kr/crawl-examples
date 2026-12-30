@@ -18,7 +18,7 @@ from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
 
-from crawlkit import PoliteSession, RunLog
+from crawlkit import PoliteSession, RunLog, attr, one, text
 
 BASE = "https://books.toscrape.com/catalogue/"
 OUT = Path(__file__).resolve().parent / "out"
@@ -33,12 +33,12 @@ CREATE TABLE IF NOT EXISTS snapshot (
 def parse_list(html: str, page_url: str) -> list[dict]:
     items = []
     for pod in BeautifulSoup(html, "lxml").select("article.product_pod"):
-        link = pod.select_one("h3 a")
+        link = one(pod, "h3 a")
         items.append({
-            "url": urljoin(page_url, link["href"]),
-            "title": link["title"],
-            "price": float(re.sub(r"[^\d.]", "", pod.select_one("p.price_color").get_text())),
-            "in_stock": int("In stock" in pod.select_one("p.availability").get_text()),
+            "url": urljoin(page_url, attr(link, "href")),
+            "title": attr(link, "title"),
+            "price": float(re.sub(r"[^\d.]", "", text(pod, "p.price_color"))),
+            "in_stock": int("In stock" in text(pod, "p.availability")),
         })
     return items
 
@@ -72,6 +72,8 @@ def load_snapshot(db: sqlite3.Connection, run_id: int) -> dict[str, dict]:
 def save_snapshot(db: sqlite3.Connection, items: list[dict]) -> int:
     run_id = db.execute("INSERT INTO runs (started_at, items) VALUES (?, ?)",
                         (datetime.now().isoformat(timespec="seconds"), len(items))).lastrowid
+    if run_id is None:
+        raise RuntimeError("run row was not inserted")
     db.executemany("INSERT INTO snapshot VALUES (?, ?, ?, ?, ?)",
                    [(run_id, i["url"], i["title"], i["price"], i["in_stock"]) for i in items])
     db.commit()

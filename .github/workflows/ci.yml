@@ -19,5 +19,6 @@ jobs:
           cache: pip
       - run: pip install -r requirements-dev.txt
       - run: ruff check .
+      - run: mypy
       # Tests parse saved pages, so CI never sends requests to the practice sites.
-      - run: pytest -q
+      - run: pytest -q --cov --cov-report=term-missing

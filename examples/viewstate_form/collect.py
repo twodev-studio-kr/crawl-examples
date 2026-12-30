@@ -14,7 +14,7 @@ from pathlib import Path
 
 from bs4 import BeautifulSoup
 
-from crawlkit import PoliteSession, RunLog, write_csv, write_xlsx
+from crawlkit import PoliteSession, RunLog, attr, one, text, write_csv, write_xlsx
 
 BASE = "https://quotes.toscrape.com"
 OUT = Path(__file__).resolve().parent / "out"
@@ -25,11 +25,11 @@ PLACEHOLDER = "----------"
 def parse_form(html: str) -> tuple[str, list[str], list[str]]:
     """Return (viewstate, author options, tag options) without the placeholder entries."""
     soup = BeautifulSoup(html, "lxml")
-    viewstate = soup.select_one("input#__VIEWSTATE")["value"]
+    viewstate = attr(one(soup, "input#__VIEWSTATE"), "value")
 
     def options(select_id: str) -> list[str]:
-        return [o.get("value") or o.get_text(strip=True) for o in soup.select(f"select#{select_id} option")
-                if (o.get("value") or o.get_text(strip=True)) != PLACEHOLDER]
+        values = [str(o.get("value") or o.get_text(strip=True)) for o in soup.select(f"select#{select_id} option")]
+        return [v for v in values if v != PLACEHOLDER]
 
     return viewstate, options("author"), options("tag")
 
@@ -37,9 +37,9 @@ def parse_form(html: str) -> tuple[str, list[str], list[str]]:
 def parse_results(html: str) -> list[dict]:
     soup = BeautifulSoup(html, "lxml")
     return [{
-        "quote": q.select_one(".content").get_text(strip=True).strip("“”"),
-        "author": q.select_one(".author").get_text(strip=True),
-        "tag": q.select_one(".tag").get_text(strip=True),
+        "quote": text(q, ".content").strip("“”"),
+        "author": text(q, ".author"),
+        "tag": text(q, ".tag"),
     } for q in soup.select("div.quote")]
 
 

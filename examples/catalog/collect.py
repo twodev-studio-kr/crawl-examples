@@ -20,7 +20,7 @@ from bs4 import BeautifulSoup
 from openpyxl import load_workbook
 from openpyxl.styles import Font, PatternFill
 
-from crawlkit import PoliteSession, RunLog, write_csv, write_xlsx
+from crawlkit import PoliteSession, RunLog, attr, text, write_csv, write_xlsx
 
 BASE = "https://books.toscrape.com/"
 OUT = Path(__file__).resolve().parent / "out"
@@ -32,14 +32,14 @@ FIELDS = ["upc", "title", "category", "price", "price_excl_tax", "stock", "ratin
 def parse_list(html: str, page_url: str) -> tuple[list[str], str]:
     """Return (product URLs on this page, next page URL or '')."""
     soup = BeautifulSoup(html, "lxml")
-    urls = [urljoin(page_url, a["href"]) for a in soup.select("article.product_pod h3 a")]
+    urls = [urljoin(page_url, attr(a, "href")) for a in soup.select("article.product_pod h3 a")]
     nxt = soup.select_one("li.next a")
-    return urls, urljoin(page_url, nxt["href"]) if nxt else ""
+    return urls, urljoin(page_url, attr(nxt, "href")) if nxt else ""
 
 
 def parse_detail(html: str, url: str) -> dict:
     soup = BeautifulSoup(html, "lxml")
-    info = {row.th.get_text(strip=True): row.td.get_text(strip=True) for row in soup.select("table.table tr")}
+    info = {text(row, "th"): text(row, "td") for row in soup.select("table.table tr")}
     crumbs = [a.get_text(strip=True) for a in soup.select("ul.breadcrumb li a")]
     stock = re.search(r"\((\d+) available\)", info.get("Availability", ""))
     rating_tag = soup.select_one("p.star-rating")
@@ -51,7 +51,7 @@ def parse_detail(html: str, url: str) -> dict:
 
     return {
         "upc": info.get("UPC", ""),
-        "title": soup.select_one("div.product_main h1").get_text(strip=True),
+        "title": text(soup, "div.product_main h1"),
         "category": crumbs[-1] if len(crumbs) >= 3 else "",
         "price": money("Price (incl. tax)"),
         "price_excl_tax": money("Price (excl. tax)"),

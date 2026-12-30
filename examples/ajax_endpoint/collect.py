@@ -13,7 +13,7 @@ from pathlib import Path
 
 from bs4 import BeautifulSoup
 
-from crawlkit import PoliteSession, RunLog, write_csv, write_xlsx
+from crawlkit import PoliteSession, RunLog, attr, write_csv, write_xlsx
 
 URL = "https://www.scrapethissite.com/pages/ajax-javascript/"
 OUT = Path(__file__).resolve().parent / "out"
@@ -21,7 +21,7 @@ FIELDS = ["year", "title", "nominations", "awards", "best_picture"]
 
 
 def parse_years(html: str) -> list[int]:
-    return sorted(int(a["id"]) for a in BeautifulSoup(html, "lxml").select("a.year-link"))
+    return sorted(int(attr(a, "id")) for a in BeautifulSoup(html, "lxml").select("a.year-link"))
 
 
 def normalize(films: list[dict]) -> list[dict]:

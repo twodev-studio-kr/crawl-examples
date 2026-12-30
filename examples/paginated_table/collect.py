@@ -12,7 +12,7 @@ from pathlib import Path
 
 from bs4 import BeautifulSoup
 
-from crawlkit import PoliteSession, RunLog, write_csv, write_xlsx
+from crawlkit import PoliteSession, RunLog, text, write_csv, write_xlsx
 
 URL = "https://www.scrapethissite.com/pages/forms/"
 OUT = Path(__file__).resolve().parent / "out"
@@ -32,7 +32,7 @@ def to_number(text: str) -> int | float | None:
 def parse_rows(html: str) -> list[dict]:
     rows = []
     for tr in BeautifulSoup(html, "lxml").select("tr.team"):
-        cell = {field: tr.select_one(f"td.{css}").get_text(strip=True) for field, css in CELLS.items()}
+        cell = {field: text(tr, f"td.{css}") for field, css in CELLS.items()}
         rows.append({"team": cell["team"], **{f: to_number(cell[f]) for f in FIELDS[1:]}})
     return rows
 

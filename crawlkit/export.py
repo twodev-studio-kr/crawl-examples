@@ -35,7 +35,8 @@ def style_sheet(ws: Worksheet, widths: Iterable[int]) -> None:
 def write_xlsx(path: Path, sheets: Sequence[tuple[str, Sequence[tuple[str, int]], Iterable[Sequence]]]) -> None:
     """sheets: (sheet title, [(column header, width)], rows). Header row is frozen and filterable."""
     wb = Workbook()
-    wb.remove(wb.active)
+    for sheet in wb.worksheets:
+        wb.remove(sheet)
     for title, columns, rows in sheets:
         ws = wb.create_sheet(title)
         ws.append([name for name, _ in columns])
