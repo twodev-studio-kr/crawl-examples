@@ -1,0 +1,49 @@
+name: weekly-check
+
+# Runs the examples against the live practice sites once a week,
+# so a layout change on a site is noticed here before anyone relies on the code.
+on:
+  schedule:
+    - cron: "0 0 * * 1"   # Mondays 09:00 KST
+  workflow_dispatch:
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Run examples with small limits
+        run: |
+          python -m examples.json_api.collect
+          python -m examples.paginated_table.collect
+          python -m examples.ajax_endpoint.collect
+          python -m examples.catalog.collect --max-pages 1
+          python -m examples.viewstate_form.collect --max-authors 2
+          python -m examples.change_monitor.monitor --pages 1
+          python -m examples.login_dynamic.collect --max-pages 1
+      - name: Check that each run produced rows
+        run: |
+          python - <<'PY'
+          import csv, pathlib, sys
+          expected = {
+              "examples/json_api/out/quotes_api.csv": 100,
+              "examples/paginated_table/out/hockey_teams.csv": 582,
+              "examples/ajax_endpoint/out/oscar_films.csv": 87,
+              "examples/catalog/out/상품카탈로그.csv": 20,
+              "examples/viewstate_form/out/quotes_by_tag.csv": 1,
+              "examples/login_dynamic/out/quotes.csv": 10,
+          }
+          failed = False
+          for path, minimum in expected.items():
+              with pathlib.Path(path).open(encoding="utf-8-sig", newline="") as fh:
+                  rows = sum(1 for _ in csv.reader(fh)) - 1
+              ok = rows >= minimum
+              failed |= not ok
+              print(f"{'ok  ' if ok else 'FAIL'} {path}: {rows} rows (expected at least {minimum})")
+          sys.exit(1 if failed else 0)
+          PY
