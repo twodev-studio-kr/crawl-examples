@@ -6,15 +6,13 @@ The /js/ pages render their content with JavaScript, so plain HTTP requests see 
 from __future__ import annotations
 
 import argparse
-import csv
 import time
-from datetime import datetime
 from pathlib import Path
 
-from openpyxl import Workbook
-from openpyxl.styles import Font, PatternFill
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 from playwright.sync_api import sync_playwright
+
+from crawlkit import RunLog, write_csv, write_xlsx
 
 BASE = "https://quotes.toscrape.com"
 OUT = Path(__file__).resolve().parent / "out"
@@ -29,12 +27,7 @@ def main() -> None:
     args = parser.parse_args()
 
     OUT.mkdir(exist_ok=True)
-    lines: list[str] = []
-
-    def log(message: str) -> None:
-        lines.append(f"{datetime.now():%H:%M:%S} {message}")
-        print(lines[-1], flush=True)
-
+    log = RunLog()
     started = time.time()
     rows: list[dict] = []
     with sync_playwright() as pw:
@@ -87,26 +80,12 @@ def main() -> None:
     log("3/3 파일 저장 중")
     unique = list({(r["quote"], r["author"]): r for r in rows}.values())
     fields = ["page", "author", "quote", "tags"]
-    with (OUT / "quotes.csv").open("w", newline="", encoding="utf-8-sig") as fh:
-        writer = csv.DictWriter(fh, fieldnames=fields)
-        writer.writeheader()
-        writer.writerows(unique)
-    wb = Workbook()
-    ws = wb.active
-    ws.title = "수집 결과"
-    ws.append(["페이지", "작성자", "문구", "태그"])
-    for cell in ws[1]:
-        cell.font = Font(bold=True, color="FFFFFF")
-        cell.fill = PatternFill("solid", fgColor="1F4E78")
-    for r in unique:
-        ws.append([r[f] for f in fields])
-    for col, width in zip("ABCD", (8, 22, 90, 40)):
-        ws.column_dimensions[col].width = width
-    ws.freeze_panes = "A2"
-    ws.auto_filter.ref = ws.dimensions
-    wb.save(OUT / "quotes.xlsx")
+    write_csv(OUT / "quotes.csv", unique, fields)
+    write_xlsx(OUT / "quotes.xlsx", [
+        ("수집 결과", [("페이지", 8), ("작성자", 22), ("문구", 90), ("태그", 40)], [[r[f] for f in fields] for r in unique]),
+    ])
     log(f"완료: {len(unique)}건 (중복 {len(rows) - len(unique)}건 제거), {time.time() - started:.0f}초")
-    (OUT / "run.log").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    log.save(OUT / "run.log")
 
 
 if __name__ == "__main__":
